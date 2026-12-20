@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Proje ve Görev Yönetim Sistemi — BİL4040</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <span class="badge">BİL4040 • Yapay Zeka Destekli Yazılım Geliştirme</span>
+        <h1>Proje ve Görev Yönetim Sistemi</h1>
+      </div>
+      <div class="topbar-meta">
+        <span>Flask + SQLite</span>
+        <span>•</span>
+        <span>Göreli İş Yükü (1, 2, 3, 5, 8, 13)</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- SOL PANEL: Projeler ve Kişiler -->
+    <aside class="sidebar">
+      <!-- PROJELER KARTI -->
+      <section class="card" aria-label="Projeler">
+        <div class="card-header">
+          <h2 class="section-title">Projeler</h2>
+          <span id="project-count" class="count-badge">{{ projects|length }} proje</span>
+        </div>
+
+        <form id="project-form" class="stack-form" novalidate>
+          <label for="project-name" class="form-label">Proje adı</label>
+          <div class="input-row">
+            <input
+              type="text"
+              id="project-name"
+              name="name"
+              autocomplete="off"
+              placeholder="Örn: Web Sitesi"
+              aria-describedby="form-error"
+            />
+            <button type="submit" id="submit-project" class="btn-primary">Proje Ekle</button>
+          </div>
+          <p id="form-error" class="error-message" role="alert" aria-live="polite"></p>
+        </form>
+
+        <p id="empty-state" class="empty-state" {% if projects %}hidden{% endif %}>
+          Henüz kayıtlı proje yok.
+        </p>
+
+        <ul id="project-list" class="project-list" {% if not projects %}hidden{% endif %}>
+          {% for project in projects %}
+          <li class="project-item" data-project-id="{{ project.id }}">
+            <button type="button" class="project-select-btn" data-project-id="{{ project.id }}">
+              <span class="project-name">{{ project.name }}</span>
+              <span class="project-meta">#{{ project.id }}</span>
+            </button>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <!-- KİŞİLER KARTI (Bölüm 7) -->
+      <section class="card" aria-label="Kayıtlı Kişiler">
+        <div class="card-header">
+          <h2 class="section-title">Kişiler</h2>
+          <span id="people-count" class="count-badge">{{ people|length }} kişi</span>
+        </div>
+
+        <form id="person-form" class="stack-form" novalidate>
+          <div>
+            <label for="person-name" class="form-label">Kişi adı</label>
+            <input
+              type="text"
+              id="person-name"
+              name="name"
+              autocomplete="off"
+              placeholder="Örn: Ayşe Yılmaz"
+            />
+          </div>
+          <div>
+            <label for="person-email" class="form-label">E-posta</label>
+            <input
+              type="email"
+              id="person-email"
+              name="email"
+              autocomplete="off"
+              placeholder="Örn: ayse@ornek.com"
+            />
+          </div>
+          <button type="submit" id="submit-person" class="btn-secondary">Kişi Ekle</button>
+          <p id="person-error" class="error-message" aria-live="polite"></p>
+        </form>
+
+        <p id="people-empty" class="empty-state" {% if people %}hidden{% endif %}>
+          Henüz kayıtlı kişi yok.
+        </p>
+
+        <ul id="people-list" class="people-list" {% if not people %}hidden{% endif %}>
+          {% for person in people %}
+          <li class="person-item" data-person-id="{{ person.id }}">
+            <span class="person-name">{{ person.name }}</span>
+            <span class="person-email">{{ person.email }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+    </aside>
+
+    <!-- SAĞ ANA ALAN: Seçili Proje Çalışma Alanı -->
+    <main class="workspace">
+      <section id="workspace-placeholder" class="card placeholder-card" {% if projects %}hidden{% endif %}>
+        <h2>Proje Çalışma Alanı</h2>
+        <p>Soldaki listeden bir proje seçin veya yeni bir proje oluşturarak üye, görev ve açık iş yükü yönetimini başlatın.</p>
+      </section>
+
+      <div id="workspace-content" class="workspace-content" {% if not projects %}hidden{% endif %}>
+        <!-- SEÇİLİ PROJE BAŞLIĞI VE ÖZET -->
+        <section class="card workspace-header-card">
+          <div class="workspace-header-top">
+            <div>
+              <h2 id="selected-project-title" class="workspace-title">Seçili Proje</h2>
+              <p class="workspace-subtitle">Üyeleri ekleyin, görevleri oluşturup atayın ve 3 sütunlu panodan açık iş yükünü izleyin.</p>
+            </div>
+            <div class="kpi-strip">
+              <div class="kpi-box">
+                <span class="kpi-label">Proje Üyesi</span>
+                <strong id="kpi-members">0</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Toplam Görev</span>
+                <strong id="kpi-tasks">0</strong>
+              </div>
+              <div class="kpi-box kpi-accent">
+                <span class="kpi-label">Açık İş Yükü</span>
+                <strong id="kpi-open-points">0 puan</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ÜYELİKLER VE AÇIK İŞ YÜKÜ ÖZETİ -->
+        <div class="two-col-grid">
+          <section class="card" aria-label="Proje Üyeleri">
+            <div class="card-header">
+              <h3 class="section-title">Proje Üyeleri</h3>
+              <span id="member-count" class="count-badge">0 üye</span>
+            </div>
+
+            <form id="member-form" class="input-row" novalidate>
+              <label for="member-select" class="sr-only">Projeye üye ekle</label>
+              <select id="member-select" name="person_id">
+                <option value="">Kişi seçin...</option>
+              </select>
+              <button type="submit" id="submit-member" class="btn-secondary">Üye Ekle</button>
+            </form>
+            <p id="member-error" class="error-message" aria-live="polite"></p>
+
+            <p id="members-empty" class="empty-state">Bu projede henüz üye yok.</p>
+            <ul id="member-list" class="chip-list" hidden></ul>
+          </section>
+
+          <section class="card" aria-label="Açık İş Yükü Özeti">
+            <div class="card-header">
+              <h3 class="section-title">Açık İş Yükü Özeti</h3>
+              <span class="count-badge">Tamamlanmamış puanlar</span>
+            </div>
+            <p class="helper-text">Yalnızca seçili projedeki <strong>Yapılacak</strong> ve <strong>Devam Ediyor</strong> görevlerinin puanları toplanır.</p>
+            <div id="workload-list" class="workload-list"></div>
+          </section>
+        </div>
+
+        <!-- YENİ GÖREV OLUŞTURMA FORMU -->
+        <section class="card" aria-label="Yeni Görev Oluştur">
+          <div class="card-header">
+            <h3 class="section-title">Yeni Görev Oluştur</h3>
+            <span class="count-badge">Başlangıç durumu: Yapılacak</span>
+          </div>
+
+          <form id="task-form" class="task-form-grid" novalidate>
+            <div class="field-wide">
+              <label for="task-title" class="form-label">Görev başlığı</label>
+              <input
+                type="text"
+                id="task-title"
+                name="title"
+                autocomplete="off"
+                placeholder="Örn: Giriş API uç noktasını hazırla (1–150 karakter)"
+              />
+            </div>
+
+            <div>
+              <label for="task-priority" class="form-label">Önem düzeyi</label>
+              <select id="task-priority" name="priority">
+                {% for prio in priorities %}
+                <option value="{{ prio }}" {% if prio == 'Orta' %}selected{% endif %}>{{ prio }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div>
+              <label for="task-points" class="form-label">İş yükü puanı</label>
+              <select id="task-points" name="effort_points">
+                {% for pt in effort_points %}
+                <option value="{{ pt }}" {% if pt == 3 %}selected{% endif %}>{{ pt }} puan</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div>
+              <label for="task-assignee" class="form-label">Atanan üye</label>
+              <select id="task-assignee" name="assignee_id">
+                <option value="">Atanmamış</option>
+              </select>
+            </div>
+
+            <div class="field-action">
+              <button type="submit" id="submit-task" class="btn-primary">Görev Ekle</button>
+            </div>
+          </form>
+          <p id="task-error" class="error-message" aria-live="polite"></p>
+        </section>
+
+        <!-- 3 SÜTUNLU GÖREV PANOSU -->
+        <section class="card board-card" aria-label="Üç Sütunlu Görev Panosu">
+          <div class="board-header">
+            <h3 class="section-title">Görev Panosu</h3>
+            <div class="filter-bar">
+              <label for="priority-filter" class="filter-label">Önem filtresi:</label>
+              <select id="priority-filter">
+                <option value="">Tümü</option>
+                {% for prio in priorities %}
+                <option value="{{ prio }}">{{ prio }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="kanban-board">
+            <div class="kanban-column" data-status="Yapılacak">
+              <div class="column-header col-todo">
+                <span>Yapılacak</span>
+                <span id="count-todo" class="col-badge">0</span>
+              </div>
+              <div id="col-todo-list" class="column-cards"></div>
+            </div>
+
+            <div class="kanban-column" data-status="Devam Ediyor">
+              <div class="column-header col-progress">
+                <span>Devam Ediyor</span>
+                <span id="count-progress" class="col-badge">0</span>
+              </div>
+              <div id="col-progress-list" class="column-cards"></div>
+            </div>
+
+            <div class="kanban-column" data-status="Tamamlandı">
+              <div class="column-header col-done">
+                <span>Tamamlandı</span>
+                <span id="count-done" class="col-badge">0</span>
+              </div>
+              <div id="col-done-list" class="column-cards"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
